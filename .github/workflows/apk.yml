@@ -5,6 +5,11 @@ on:
   push:
     branches: [project-files-master]
   workflow_dispatch:
+    inputs:
+      run_tests:
+        description: Run the host test suite before building
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -25,8 +30,24 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@3f5f9adaf7d9fecd50b5935e54106014257a94e6 # v6.4.0
 
+      # Every runner used to make its own debug key, so an APK built today would not install over one built
+      # yesterday: the installer saw a different signer. One key, kept as a secret, is used every run instead.
+      - name: Use the same debug signing key every run
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_DEBUG_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            mkdir -p "$HOME/.android"
+            printf '%s' "$KEYSTORE_B64" | base64 -d > "$HOME/.android/debug.keystore"
+          else
+            echo "::warning::No debug keystore secret: this build signs with a throwaway key and will not install over the last APK."
+          fi
+
       - name: Test and build
-        run: ./gradlew --no-daemon :shared:ui:testAndroidHostTest :androidApp:assembleDev -Pci.skipFlaky
+        env:
+          # A hand-run build can leave the test suite out (it is most of the time); a pushed build runs it.
+          TESTS: ${{ inputs.run_tests == false && '' || ':shared:ui:testAndroidHostTest' }}
+        run: ./gradlew --no-daemon $TESTS :androidApp:assembleDev -Pci.skipFlaky
 
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
