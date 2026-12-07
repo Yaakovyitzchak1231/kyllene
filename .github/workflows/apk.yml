@@ -45,9 +45,12 @@ jobs:
 
       - name: Test and build
         env:
-          # A hand-run build can leave the test suite out (it is most of the time); a pushed build runs it.
-          TESTS: ${{ inputs.run_tests == false && '' || ':shared:ui:testAndroidHostTest' }}
-        run: ./gradlew --no-daemon $TESTS :androidApp:assembleDev -Pci.skipFlaky
+          # A hand-run build can leave the suite out (it is most of the time); a pushed build runs it.
+          SKIP_TESTS: ${{ inputs.run_tests == false }}
+        run: |
+          tasks=":androidApp:assembleDev -Pci.skipFlaky"
+          if [ "$SKIP_TESTS" != "true" ]; then tasks=":shared:ui:testAndroidHostTest $tasks"; fi
+          ./gradlew --no-daemon $tasks
 
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
