@@ -413,6 +413,8 @@ fun SessionsSidebar(
     }
     var pluginsOpen by remember { mutableStateOf(false) }
     var insightsOpen by remember { mutableStateOf(false) }
+    /** The project whose files are showing, if any. */
+    var filesProject by remember { mutableStateOf<Project?>(null) }
     /** The bot whose routines are showing. */
     var routinesOf by remember { mutableStateOf<Bot?>(null) }
     var actionTarget by remember { mutableStateOf<SessionSummary?>(null) }
@@ -467,8 +469,9 @@ fun SessionsSidebar(
         configOpen = false
         pluginsOpen = false
         insightsOpen = false
+        filesProject = null
     }
-    val pageOpen = scheduledOpen || inboxOpen || routinesOf != null || capabilitiesOpen || configOpen || pluginsOpen || insightsOpen
+    val pageOpen = scheduledOpen || inboxOpen || routinesOf != null || capabilitiesOpen || configOpen || pluginsOpen || insightsOpen || filesProject != null
 
     // Back steps out of search or the Scheduled / Archived pages before it closes the drawer. On the desktop the
     // sidebar stays put and a filter is picked like a tab, so Escape leaves it for the chat (stopping a reply).
@@ -605,6 +608,7 @@ fun SessionsSidebar(
     }
 
     val pageKey = when {
+        filesProject != null -> "files"
         inboxOpen -> "inbox"
         scheduledOpen -> "scheduled"
         routinesOf != null -> "routines:${routinesOf?.name}"
@@ -618,7 +622,14 @@ fun SessionsSidebar(
     val pageVisible = visible || pageInMain
     val pageView: @Composable () -> Unit = {
         val bot = routinesOf
+        val files = filesProject
         when {
+            files != null -> ProjectFilesPage(
+                gateway = gateway,
+                profile = profile,
+                project = files,
+                onBack = { filesProject = null },
+            )
             inboxOpen -> InboxPage(
                 gateway = gateway,
                 visible = pageVisible,
@@ -1016,6 +1027,8 @@ fun SessionsSidebar(
         onRename = { renameProject = it },
         onDelete = { deleteProject = it },
         onSave = { newProject = ProjectDraft(name = it.label, folder = it.path.orEmpty()) },
+        onOpenFiles = { filesProject = it },
+        canSave = state.canMakeProjects,
     )
     RenameProjectDialog(renameProject, onDismiss = { renameProject = null }, onRename = viewModel::renameProject)
     DeleteProjectDialog(deleteProject, onDismiss = { deleteProject = null }, onDelete = viewModel::deleteProject)
@@ -2716,8 +2729,8 @@ private fun ProjectActions(selected: Project?, onNew: (() -> Unit)?, onOptions: 
     if (onNew != null && showNew) IconButton(Lucide.FolderPlus, contentDescription = "New project", onClick = onNew)
 }
 
-/** Whether a project has options to show: one the user made, or a folder that can be saved as one when [canMake]. */
-private fun Project.hasOptions(canMake: Boolean): Boolean = !isNoProject && (isUserMade || (path != null && canMake))
+/** Whether a project has options to show: one the user made, or a folder to look at. */
+private fun Project.hasOptions(canMake: Boolean): Boolean = !isNoProject && (isUserMade || path != null)
 
 /**
  * Tallest the projects menu gets before it scrolls, so many projects are a menu, not a wall: the 4dp top padding
