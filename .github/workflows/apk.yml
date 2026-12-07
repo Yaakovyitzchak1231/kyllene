@@ -31,5 +31,6 @@ jobs:
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: kyllene-dev-apk
-          path: androidApp/build/outputs/apk/dev/androidApp-dev.apk
+          # Master has two distribution flavors, so the dev build is under the flavor's folder.
+          path: androidApp/build/outputs/apk/full/dev/androidApp-full-dev.apk
           if-no-files-found: error
